@@ -56,7 +56,6 @@ export const EVENT = {
   ],
 
   contact: {
-    phone: "[PHONE]", // TODO
     email: "info@communitymatters2.org",
   },
 };

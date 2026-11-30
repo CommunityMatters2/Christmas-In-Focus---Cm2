@@ -82,7 +82,7 @@ Supabase lets anyone holding the project's public "publishable/anon" key read ta
 You need: a **GitHub** account, a **Vercel** account (sign in with GitHub), and Node.js. You already have Node 22 and the Vercel CLI installed.
 
 ### 1. Fill in the event details
-Open `public/config.js` and replace every `TODO`: the year, the slot times, session length, location, and phone/email.
+Open `public/config.js` and check the year, the slot times, session length, location, and contact email.
 (Each day has its own `times` list. Currently 6 + 6 + 10 = 22 half-hour windows.)
 
 ### 2. Get the Supabase connection string

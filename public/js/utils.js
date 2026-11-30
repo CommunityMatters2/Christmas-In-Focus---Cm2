@@ -84,10 +84,9 @@ export function paymentLabel(b) {
 export const filled = (v) => Boolean(v) && !String(v).trim().startsWith("[");
 
 export function footerHtml({ withOrg = false } = {}) {
-  const { phone, email } = EVENT.contact;
+  const { email } = EVENT.contact;
   const orgLine = [EVENT.org, filled(EVENT.location) ? EVENT.location : ""].filter(Boolean).map(escapeHtml).join(" · ");
   const contact = [
-    filled(phone) ? `<a href="tel:${escapeHtml(phone)}">${escapeHtml(phone)}</a>` : "",
     filled(email) ? `<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>` : "",
   ].filter(Boolean).join(" · ");
   return `${withOrg ? `<p>${orgLine}</p>` : ""}${contact ? `<p>Questions? ${contact}</p>` : ""}`;
@@ -143,7 +142,7 @@ export function buildIcs(booking) {
     `Booking code: ${booking.code}`,
     `Family members: ${booking.members}`,
     ...EVENT.policies.map((p) => `${p.title}: ${p.text}`),
-    `Questions: ${EVENT.contact.phone} / ${EVENT.contact.email}`,
+    `Questions: ${EVENT.contact.email}`,
   ].join("\n");
 
   return [
