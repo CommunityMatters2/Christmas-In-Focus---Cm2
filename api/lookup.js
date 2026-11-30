@@ -18,6 +18,10 @@ export const POST = route(async (request) => {
   if (!row) return fail(404, "not_found", NOT_FOUND);
 
   // Staff notes and email delivery details stay internal.
-  const { notes, emailError, familyEmailedAt, officeEmailedAt, ...booking } = toBooking(row);
+  const {
+    notes, emailError, familyEmailedAt, officeEmailedAt,
+    paidEmailedAt, paidEmailCount, remindedAt, reminderCount, messageError,
+    ...booking
+  } = toBooking(row);
   return json({ booking });
 });

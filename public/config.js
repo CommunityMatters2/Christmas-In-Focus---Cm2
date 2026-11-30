@@ -34,7 +34,7 @@ export const EVENT = {
   currency: "usd",
   paymentLink: "https://book.stripe.com/dRm5kCcEQ8tVbAq3AIdIA0d",
 
-  location: "[LOCATION — e.g. CM2 Community Hall, 123 Main St]", // TODO
+  location: "CM2 | 50 North Hamilton Street, Poughkeepsie, NY",
   photosPerFamily: 10,
   maxMembers: 7,
   arriveEarlyMinutes: 15,

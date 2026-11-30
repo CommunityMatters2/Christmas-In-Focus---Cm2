@@ -9,11 +9,15 @@
 //   POST { action: "paid",    code }      → staff confirmed the $20 in Stripe
 //   POST { action: "unpaid",  code }      → undo "paid"
 //   POST { action: "resend",  code }      → send both booking emails again
+//   POST { action: "message", code, kind, expectedCount }
+//                                         → kind "paid" (payment received) or
+//                                           "reminder" (payment due) email to the family
 //   POST { action: "testemail" }          → send a test email to the office
 import { db } from "../lib/db.js";
-import { emailConfigured, sendBookingEmails, sendTestEmail } from "../lib/email.js";
+import { emailConfigured, sendBookingEmails, sendStaffMessage, sendTestEmail } from "../lib/email.js";
 import { checkPassword, isAdmin, loginCookie, logoutCookie } from "../lib/auth.js";
 import { fail, json, readJson, route, toBooking } from "../lib/http.js";
+import { MESSAGE_KINDS } from "../public/js/messages.js";
 import { CODE_PATTERN, normalizeCode } from "../public/js/utils.js";
 
 const notLoggedIn = () => fail(401, "unauthorized", "Please sign in.");
@@ -68,11 +72,20 @@ export const POST = route(async (request) => {
   } else if (body.action === "paid") {
     rows = await sql`
       UPDATE bookings SET payment_status = 'paid', paid_at = now()
-      WHERE code = ${code} AND payment_status <> 'paid' RETURNING *`;
+      WHERE code = ${code} AND status <> 'cancelled' AND payment_status <> 'paid' RETURNING *`;
   } else if (body.action === "unpaid") {
     rows = await sql`
-      UPDATE bookings SET payment_status = 'unpaid', paid_at = NULL
+      UPDATE bookings SET payment_status = 'unpaid', paid_at = NULL, paid_emailed_at = NULL
       WHERE code = ${code} AND payment_status = 'paid' RETURNING *`;
+  } else if (body.action === "message") {
+    const expected = body.expectedCount;
+    if (!MESSAGE_KINDS.includes(body.kind) || !Number.isInteger(expected) || expected < 0) {
+      return fail(400, "invalid", "Unknown email.");
+    }
+    const result = await sendStaffMessage(sql, code, body.kind, expected, request);
+    if (result.conflict) return fail(409, "no_change", "Not sent: this booking just changed, or this email was already sent. Check the latest details and try again.");
+    if (result.error) return fail(502, "email_failed", `Email failed: ${result.error}`);
+    rows = [result.row];
   } else if (body.action === "resend") {
     const [row] = await sql`SELECT * FROM bookings WHERE code = ${code} AND status <> 'cancelled'`;
     if (!row) return fail(409, "no_change", "Only active bookings can be emailed.");

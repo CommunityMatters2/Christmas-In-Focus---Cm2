@@ -33,7 +33,9 @@ Christmas in Focus/
 │   ├── lookup.html         Find my booking       → js/lookup.js
 │   ├── admin.html          Staff dashboard       → js/admin.js
 │   ├── js/festive.js       Snow, twinkling lights, sparkles, celebration
-│   ├── css/styles.css      All styling (flyer colours, fonts, print layout)
+│   ├── js/messages.js      ★ Wording of the payment confirmation + reminder emails
+│   ├── css/styles.css      Styling (flyer colours, fonts, print layout)
+│   ├── css/admin.css       Staff dashboard styling
 │   ├── assets/logo.png
 │   └── js/api.js, utils.js Shared helpers (utils.js is used by the server too)
 ├── package.json            Lists the one dependency (postgres driver)
@@ -57,10 +59,17 @@ The list of slots comes from `public/config.js`, so there's nothing to "seed".
    - **To the family:** "You're booked!" with their code, date/time, a calendar invite, and a **Pay $20 now** button (the Stripe payment link).
    - **To the office** (`info@communitymatters2.org`): every booking detail, and confirmation that the payment link went to the family. Replying to it replies to the family.
 3. The family pays through the Stripe payment link. The link carries their booking code, which shows in Stripe as the payment's **client reference ID**.
-4. Someone at the office checks **Stripe → Payments**, then presses **Mark paid** on the admin page.
+4. Someone at the office checks **Stripe → Payments**, then presses **Mark paid** on the admin page and sends the payment confirmation (see below).
+
+### Staff dashboard: payments and emails
+- **Mark paid** shows a preview, then **Mark paid & send email** (payment confirmation) or **Mark paid, no email**.
+- **Send reminder** (on anyone with payment due) shows a preview, then emails them the payment link.
+- **Email N paid / Remind N unpaid** (top of the page) sends to everyone who needs it. Untick anyone to leave out.
+- Each booking shows when its emails went out. The server refuses a second send of the same email if two people press the button at once.
+- The wording of both emails is in `public/js/messages.js`.
 
 The payment link and price live in `public/config.js` (`paymentLink`, `priceCents`). If the Stripe link's price changes, change `priceCents` too.
-If an email fails, the booking still stands. The admin page shows **⚠ Failed** with the reason and a **Resend** button.
+If an email fails, the booking still stands. The admin page shows **⚠** with the reason; use **More → Resend booking email**.
 Cancelling in the admin page **does not refund**. Refund in Stripe → Payments → find the payment → **Refund**.
 
 ### Why the Supabase publishable key can't see bookings
@@ -137,8 +146,8 @@ Note: local testing uses the **same database** as the live site unless you set u
 Run these on the live site before printing flyers:
 
 - [ ] **Book a slot** on a phone. You land on "You're booked!" (with a little celebration) and a `CM2-XXXXXX` code. Back on the home page, the counter has dropped by 1 and that time shows *Taken*.
-- [ ] **Emails:** the family email arrives with the **Pay $20 now** button and a calendar invite; the office gets the "New booking" email. Admin shows **✓ Sent**.
-- [ ] **Payment link:** the button opens Stripe's page for $20. After paying, Stripe → Payments shows the booking code as the client reference ID. Press **Mark paid** in admin.
+- [ ] **Emails:** the family email arrives with the **Pay $20 now** button and a calendar invite; the office gets the "New booking" email. Admin shows no ⚠ email warning.
+- [ ] **Payment link:** the button opens Stripe's page for $20. After paying, Stripe → Payments shows the booking code as the client reference ID. Press **Mark paid** in admin; the family gets the payment confirmation.
 - [ ] **Add to calendar** downloads an `.ics` file with the right date, time and location.
 - [ ] **Double-booking:** open the home page in two browsers (e.g. Chrome and a private window). Select the *same* time in both and use *different* emails. Submit one, then the other. The second shows "another family just reserved that window", and the time turns *Taken*.
 - [ ] **One per email:** book a different time with the first email. You see "This email already has a booking".
