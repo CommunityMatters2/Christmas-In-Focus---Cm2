@@ -33,7 +33,7 @@ Christmas in Focus/
 │   ├── lookup.html         Find my booking       → js/lookup.js
 │   ├── admin.html          Staff dashboard       → js/admin.js
 │   ├── js/festive.js       Snow, twinkling lights, sparkles, celebration
-│   ├── js/messages.js      ★ Wording of the payment confirmation + reminder emails
+│   ├── js/messages.js      ★ Wording of the confirmation, reminder + cancellation emails
 │   ├── css/styles.css      Styling (flyer colours, fonts, print layout)
 │   ├── css/admin.css       Staff dashboard styling
 │   ├── assets/logo.png
@@ -64,9 +64,10 @@ The list of slots comes from `public/config.js`, so there's nothing to "seed".
 ### Staff dashboard: payments and emails
 - **Mark paid** shows a preview, then **Mark paid & send email** (payment confirmation) or **Mark paid, no email**.
 - **Send reminder** (on anyone with payment due) shows a preview, then emails them the payment link.
+- **More → Cancel booking** shows a preview, then **Cancel & send email** or **Cancel, no email**. The wording differs for paid and unpaid families. It never refunds; do that in Stripe. The email can also be sent later from the **Cancelled** filter.
 - **Email N paid / Remind N unpaid** (top of the page) sends to everyone who needs it. Untick anyone to leave out.
 - Each booking shows when its emails went out. The server refuses a second send of the same email if two people press the button at once.
-- The wording of both emails is in `public/js/messages.js`.
+- The wording of these emails is in `public/js/messages.js`.
 
 The payment link and price live in `public/config.js` (`paymentLink`, `priceCents`). If the Stripe link's price changes, change `priceCents` too.
 If an email fails, the booking still stands. The admin page shows **⚠** with the reason; use **More → Resend booking email**.

@@ -20,7 +20,7 @@ export const POST = route(async (request) => {
   // Staff notes and email delivery details stay internal.
   const {
     notes, emailError, familyEmailedAt, officeEmailedAt,
-    paidEmailedAt, paidEmailCount, remindedAt, reminderCount, messageError,
+    paidEmailedAt, paidEmailCount, remindedAt, reminderCount, cancelEmailedAt, cancelEmailCount, messageError,
     ...booking
   } = toBooking(row);
   return json({ booking });

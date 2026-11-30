@@ -23,7 +23,7 @@ let emailOn = true;
 let timer = null;
 let lastRendered = "";
 let payFilter = "all";
-let mail = null; // the open send dialog: { kind, list, markPaid, sending, done }
+let mail = null; // the open send dialog: { kind, list, first, sending, done }
 
 const active = (b) => b.status !== "cancelled";
 const isPaid = (b) => b.paymentStatus === "paid";
@@ -35,7 +35,7 @@ const sumMoney = (list) => formatMoney(list.reduce((s, b) => s + price(b), 0));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const families = (n) => plural(n, "family", "families");
 const shortDate = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const sentCount = (b, kind) => (kind === "paid" ? b.paidEmailCount : b.reminderCount);
+const sentCount = (b, kind) => ({ paid: b.paidEmailCount, reminder: b.reminderCount, cancelled: b.cancelEmailCount }[kind]);
 const post = (body) => api("/api/admin", { method: "POST", body });
 
 // ---------- views ----------
@@ -126,7 +126,7 @@ function render() {
 
 function renderAlerts() {
   const refunds = bookings.filter((b) => !active(b) && isPaid(b));
-  const problems = bookings.filter((b) => active(b) && (b.emailError || b.messageError));
+  const problems = bookings.filter((b) => b.messageError || (active(b) && b.emailError));
   const lines = [
     refunds.length && `${plural(refunds.length, "cancelled booking was", "cancelled bookings were")} already paid. Check refunds in Stripe: ${refunds.map(nameOf).join(", ")}.`,
     problems.length && `${plural(problems.length, "family has", "families have")} an email problem: ${problems.map(nameOf).join(", ")}. See the details in the list below.`,
@@ -229,9 +229,10 @@ function renderBookings() {
 
 function emailLines(b) {
   const lines = [];
-  if (b.emailError) lines.push(`<small class="err">⚠ ${escapeHtml(b.emailError)}</small>`);
+  if (active(b) && b.emailError) lines.push(`<small class="err">⚠ ${escapeHtml(b.emailError)}</small>`);
   else if (active(b) && !b.familyEmailedAt) lines.push(`<small class="err">⚠ Booking email not sent</small>`);
   if (b.messageError) lines.push(`<small class="err">⚠ ${escapeHtml(b.messageError)}</small>`);
+  if (!active(b)) lines.push(b.cancelEmailedAt ? `<small>✓ Cancellation email sent ${shortDate(b.cancelEmailedAt)}</small>` : "<small>No cancellation email sent</small>");
   if (b.paidEmailedAt) lines.push(`<small>✓ Confirmation sent ${shortDate(b.paidEmailedAt)}</small>`);
   else if (needsPaidEmail(b)) lines.push("<small>Confirmation not sent yet</small>");
   if (!isPaid(b) && b.remindedAt) lines.push(`<small>✓ Reminder sent ${shortDate(b.remindedAt)}${b.reminderCount > 1 ? ` (${b.reminderCount} in total)` : ""}</small>`);
@@ -256,6 +257,7 @@ function rowHtml(b) {
     }
     menu.push(act("resend", "Resend booking email"));
   }
+  if (!active(b)) main.push(act("mail-cancelled", b.cancelEmailedAt ? "Resend email" : "Send email", "btn small secondary"));
   menu.push(act("notes", "Edit notes"));
   if (active(b)) menu.push(act("cancel", "Cancel booking", "danger"));
 
@@ -321,15 +323,11 @@ $("day-tables").addEventListener("click", async (e) => {
 
   if (action === "mail-paid") return openMail({ kind: "paid", list: [b] });
   if (action === "mail-reminder") return openMail({ kind: "reminder", list: [b] });
-  if (action === "markpaid") return openMail({ kind: "paid", list: [b], markPaid: true });
+  if (action === "markpaid") return openMail({ kind: "paid", list: [b], first: "paid" });
+  if (action === "mail-cancelled") return openMail({ kind: "cancelled", list: [b] });
+  if (action === "cancel") return openMail({ kind: "cancelled", list: [b], first: "cancel" });
 
   const body = { action, code: b.code };
-  if (action === "cancel") {
-    const refund = isPaid(b)
-      ? `\n\nThis does NOT refund the ${formatMoney(price(b))}. To refund: Stripe → Payments → search ${b.code} → Refund.`
-      : "";
-    if (!confirm(`Cancel ${b.code} (${b.parentName}, ${dayLabel(b.date)} ${formatTime(b.time)})?\nThis frees the slot for another family.${refund}`)) return;
-  }
   if (action === "unpaid" && !confirm(`Mark ${nameOf(b)} as NOT paid? No email is sent.`)) return;
   if (action === "resend" && !confirm(`Send the original booking email + payment link to ${b.email} again, and copy the office?`)) return;
   if (action === "notes") {
@@ -343,7 +341,6 @@ $("day-tables").addEventListener("click", async (e) => {
     await post(body);
     flash({
       checkin: `${b.parentName} checked in.`,
-      cancel: `${b.code} cancelled. The ${formatTime(b.time)} slot on ${dayLabel(b.date)} is open again.`,
       notes: `Notes updated for ${b.parentName}.`,
       unpaid: `${b.parentName} marked as not paid.`,
       resend: `Booking email sent again to ${b.email} and the office.`,
@@ -357,19 +354,29 @@ $("day-tables").addEventListener("click", async (e) => {
 });
 
 // ---------- preview + send dialog ----------
-function openMail({ kind, list, markPaid = false }) {
+// `first` = something to do before the email: "paid" (mark paid) or "cancel".
+const FIRST = {
+  paid: { title: (b) => `Mark ${b.parentName} as paid`, send: "Mark paid & send email", alt: "Mark paid, no email",
+          done: (b) => `${b.parentName} marked as paid`, partly: "Marked as paid, but the email was not sent." },
+  cancel: { title: (b) => `Cancel ${b.parentName}'s booking`, send: "Cancel & send email", alt: "Cancel, no email",
+            done: (b) => `${b.parentName}'s booking cancelled (${dayLabel(b.date)}, ${formatTime(b.time)} is open again)`,
+            partly: "The booking is cancelled, but the email was not sent. You can send it from the Cancelled list." },
+};
+const MAIL_NAMES = { paid: "payment confirmation", reminder: "payment reminder", cancelled: "cancellation email" };
+
+function openMail({ kind, list, first = null }) {
   if (!list.length) return;
   // Keep a copy, so a background refresh can't change who is being emailed.
-  mail = { kind, list: list.map((b) => ({ ...b })), markPaid, sending: false, done: false };
+  mail = { kind, list: list.map((b) => ({ ...b })), first, sending: false, done: false };
   const many = mail.list.length > 1;
-  const what = kind === "paid" ? "payment confirmation" : "payment reminder";
+  const what = MAIL_NAMES[kind];
   const b = mail.list[0];
   const sent = sentCount(b, kind);
 
-  $("mail-title").textContent = markPaid ? `Mark ${b.parentName} as paid` : many ? `Send ${what}s` : `Send ${what}`;
+  $("mail-title").textContent = first ? FIRST[first].title(b) : many ? `Send ${what}s` : `Send ${what}`;
   $("mail-note").textContent = many
     ? "Untick anyone who shouldn't get this email. Each family gets their own separate email."
-    : `To: ${nameOf(b)} · ${b.email}${sent && !markPaid ? ` — this email was already sent ${plural(sent, "time", "times")}` : ""}`;
+    : `To: ${nameOf(b)} · ${b.email}${sent && !first ? ` — this email was already sent ${plural(sent, "time", "times")}` : ""}`;
   $("mail-recipients").hidden = !many;
   $("mail-recipients").innerHTML = many ? mail.list.map((x) => {
     const n = sentCount(x, kind);
@@ -378,16 +385,21 @@ function openMail({ kind, list, markPaid = false }) {
       <span class="r-state"></span></label></li>`;
   }).join("") : "";
 
-  const m = buildMessage(kind, b);
+  $("mail-warn").textContent = first !== "cancel" ? ""
+    : `Cancelling reopens ${dayLabel(b.date)}, ${formatTime(b.time)} for other families and can't be undone.${isPaid(b)
+      ? ` It does NOT refund the ${formatMoney(price(b))}. To refund: Stripe → Payments → search ${b.code} → Refund.` : ""}`;
+
+  const m = buildMessage(kind, b, location.origin);
   $("mail-preview-label").textContent = `${many ? `Preview (${b.parentName}'s copy) · ` : ""}Subject: ${m.subject}`;
   $("mail-preview").innerHTML = previewHtml(m);
   $("mail-status").textContent = emailOn ? "" : "Emails are off (RESEND_API_KEY isn't set in Vercel).";
   $("mail-status").className = `message ${emailOn ? "info" : "error"}`;
-  $("mail-cancel").textContent = "Close";
+  $("mail-cancel").textContent = first === "cancel" ? "Keep booking" : "Close";
+  $("mail-send").classList.toggle("danger", first === "cancel");
   $("mail-cancel").disabled = $("mail-close").disabled = false;
-  $("mail-alt").hidden = !markPaid;
+  $("mail-alt").hidden = !first;
   $("mail-alt").disabled = false;
-  $("mail-alt").textContent = "Mark paid, no email";
+  $("mail-alt").textContent = first ? FIRST[first].alt : "";
   $("mail-send").hidden = false;
   updateSendButton();
   $("mail-dialog").showModal();
@@ -413,7 +425,7 @@ function chosenRecipients() {
 function updateSendButton() {
   const n = chosenRecipients().length;
   $("mail-send").disabled = !n || mail.sending || !emailOn;
-  $("mail-send").textContent = mail.markPaid ? "Mark paid & send email" : mail.list.length > 1 ? `Send ${plural(n, "email", "emails")}` : "Send email";
+  $("mail-send").textContent = mail.first ? FIRST[mail.first].send : mail.list.length > 1 ? `Send ${plural(n, "email", "emails")}` : "Send email";
 }
 $("mail-recipients").addEventListener("change", updateSendButton);
 
@@ -430,15 +442,15 @@ async function sendMail({ withEmail }) {
   $("mail-recipients").querySelectorAll("input").forEach((i) => { i.disabled = true; });
 
   let ok = 0;
-  let markedPaid = false;
+  let firstDone = false;
   const failed = [];
   for (const [i, b] of list.entries()) {
     if (withEmail) status(many ? `Sending ${i + 1} of ${list.length}… keep this page open.` : "Sending…");
     const cell = $("mail-recipients").querySelector(`input[value="${b.code}"]`)?.closest("li").querySelector(".r-state");
     try {
-      if (mail.markPaid) {
-        await post({ action: "paid", code: b.code });
-        markedPaid = true;
+      if (mail.first) {
+        await post({ action: mail.first, code: b.code });
+        firstDone = true;
       }
       if (withEmail) await post({ action: "message", code: b.code, kind: mail.kind, expectedCount: sentCount(b, mail.kind) });
       ok += 1;
@@ -456,14 +468,15 @@ async function sendMail({ withEmail }) {
   $("mail-cancel").disabled = $("mail-close").disabled = false;
 
   if (!failed.length) {
-    const first = list[0];
+    const b = list[0];
     flash(many ? `${plural(ok, "email", "emails")} sent.`
-      : mail.markPaid ? `${first.parentName} marked as paid${withEmail ? ` and emailed at ${first.email}` : ""}.`
-      : `Email sent to ${first.email}.`);
+      : mail.first ? `${FIRST[mail.first].done(b)}${withEmail ? `. Email sent to ${b.email}` : ""}.`
+      : `Email sent to ${b.email}.`);
     $("mail-dialog").close();
   } else {
     status(many ? `${ok} sent, ${failed.length} not sent. See the reasons above.`
-      : `${markedPaid ? "Marked as paid, but the email was not sent. " : ""}${failed[0]}`, true);
+      : `${firstDone ? `${FIRST[mail.first].partly} ` : ""}${failed[0]}`, true);
+    $("mail-cancel").textContent = "Close";
     $("mail-send").hidden = true;
     $("mail-alt").hidden = true;
   }
@@ -493,7 +506,7 @@ $("test-email-btn").addEventListener("click", async () => {
 
 // ---------- CSV export ----------
 $("export-btn").addEventListener("click", () => {
-  const cols = ["code", "status", "payment", "amount", "date", "time", "familyName", "parentName", "phone", "email", "members", "notes", "bookingEmail", "confirmationEmail", "lastReminder", "createdAt"];
+  const cols = ["code", "status", "payment", "amount", "date", "time", "familyName", "parentName", "phone", "email", "members", "notes", "bookingEmail", "confirmationEmail", "lastReminder", "cancellationEmail", "createdAt"];
   const cell = (v) => {
     let s = String(v ?? "");
     if (/^[=+\-@]/.test(s)) s = "'" + s; // stop spreadsheets running formulas
@@ -506,6 +519,7 @@ $("export-btn").addEventListener("click", () => {
     if (c === "amount") return isPaid(b) ? (price(b) / 100).toFixed(2) : "";
     if (c === "bookingEmail") return b.emailError ? `Failed: ${b.emailError}` : b.familyEmailedAt ? "Sent" : "Not sent";
     if (c === "confirmationEmail") return when(b.paidEmailedAt);
+    if (c === "cancellationEmail") return when(b.cancelEmailedAt);
     if (c === "lastReminder") return when(b.remindedAt);
     if (c === "createdAt") return when(b.createdAt);
     return b[c];

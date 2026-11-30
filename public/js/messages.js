@@ -1,18 +1,20 @@
-// messages.js — the wording of the two emails staff send from the dashboard:
+// messages.js — the wording of the emails staff send from the dashboard:
 //   "paid"     → payment received, with the session details
 //   "reminder" → payment is still due, with the payment link
+//   "cancelled" → the booking was cancelled (different wording if it was paid)
 // The dashboard preview AND the server (lib/email.js) both use this file, so what
 // staff see in the preview is what the family receives. Edit the wording here.
 import { EVENT } from "../config.js";
 import { formatDate, formatMoney, formatTime, paymentUrl } from "./utils.js";
 
-export const MESSAGE_KINDS = ["paid", "reminder"];
+export const MESSAGE_KINDS = ["paid", "reminder", "cancelled"];
 
 // `b` is a booking as the website sees it (camelCase).
+// `base` is the site address, for links back to the booking page.
 // Returns { subject, eyebrow, title, blocks } where each block is one of:
 //   { p: "text" }  { heading: "text" }  { rows: [[label, value], …] }
 //   { link: { label, text, href } }     { signoff: ["line", …] }
-export function buildMessage(kind, b) {
+export function buildMessage(kind, b, base) {
   const exact = formatMoney(b.amountCents ?? EVENT.priceCents); // $20.00
   const short = exact.replace(/\.00$/, "");                     // $20
 
@@ -50,6 +52,34 @@ export function buildMessage(kind, b) {
         { p: "Due to limited availability, if payment is not received promptly, your time slot will be reopened for other families to book." },
         { p: "We look forward to seeing you!" },
         { signoff: ["Happy Holidays,", "The CM2 Team 🎄"] },
+      ],
+    };
+  }
+  if (kind === "cancelled") {
+    const paid = b.paymentStatus === "paid";
+    return {
+      subject: `Your Christmas in Focus session has been cancelled (${b.code})`,
+      eyebrow: "Booking update",
+      title: "Your session has been cancelled",
+      blocks: [
+        { p: "Hello," },
+        { p: "Thank you for your interest in Christmas in Focus – Our Community Through Our Lens. We're writing to let you know that your photography session has been cancelled." },
+        { heading: "Cancelled Session:" },
+        { rows: [
+          ["Date", formatDate(b.date)],
+          ["Time", formatTime(b.time)],
+          ["Booking code", b.code],
+        ] },
+        ...(paid ? [
+          { p: `Our records show that you paid ${exact} for this session. Our team will contact you about your payment, or you can simply reply to this email and we'll be glad to help.` },
+        ] : [
+          { p: "Your time slot has been released. If you would still like to join us, you're warmly welcome to book another session while times are available." },
+          { link: { label: "Book Another Time", text: "See open times", href: `${base}/` } },
+          { p: "If you have already made a payment, please reply to this email so we can help." },
+        ]),
+        { p: "If you added this session to your calendar, please remove it. If you have any questions or believe this was a mistake, just reply to this email." },
+        { p: "We're sorry we won't be seeing you for this session, and we wish you and your family a joyful holiday season. 🎄" },
+        { signoff: ["Warm wishes,", "The CM2 Team", "Community Matters 2, Inc."] },
       ],
     };
   }

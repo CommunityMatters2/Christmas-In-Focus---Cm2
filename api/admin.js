@@ -4,14 +4,15 @@
 //   POST { action: "logout" }             → clears it
 //   POST { action: "checkin", code }
 //   POST { action: "cancel",  code }      → frees the slot + email automatically
-//                                           (does NOT refund; staff refund in Stripe)
+//                                           (does NOT refund; staff refund in Stripe.
+//                                           Sends no email; use "message" for that)
 //   POST { action: "notes",   code, notes }
 //   POST { action: "paid",    code }      → staff confirmed the $20 in Stripe
 //   POST { action: "unpaid",  code }      → undo "paid"
 //   POST { action: "resend",  code }      → send both booking emails again
 //   POST { action: "message", code, kind, expectedCount }
-//                                         → kind "paid" (payment received) or
-//                                           "reminder" (payment due) email to the family
+//                                         → kind "paid" (payment received), "reminder"
+//                                           (payment due) or "cancelled" email to the family
 //   POST { action: "testemail" }          → send a test email to the office
 import { db } from "../lib/db.js";
 import { emailConfigured, sendBookingEmails, sendStaffMessage, sendTestEmail } from "../lib/email.js";
