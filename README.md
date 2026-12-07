@@ -66,6 +66,8 @@ The list of slots comes from `public/config.js`, so there's nothing to "seed".
 - **Send reminder** (on anyone with payment due) shows a preview, then emails them the payment link.
 - **More → Cancel booking** shows a preview, then **Cancel & send email** or **Cancel, no email**. The wording differs for paid and unpaid families. It never refunds; do that in Stripe. The email can also be sent later from the **Cancelled** filter.
 - **Email N paid / Remind N unpaid** (top of the page) sends to everyone who needs it. Untick anyone to leave out.
+- **Picture week email → Email N families** sends "It's Picture Week!" to every active booking (send it at the start of picture week).
+- **Tomorrow's sessions → Remind N for tomorrow** sends "See You Tomorrow!" with the date, time, family size and address to everyone booked for tomorrow. Press it once on each day before a session day.
 - Each booking shows when its emails went out. The server refuses a second send of the same email if two people press the button at once.
 - The wording of these emails is in `public/js/messages.js`.
 

@@ -2,12 +2,17 @@
 //   "paid"     → payment received, with the session details
 //   "reminder" → payment is still due, with the payment link
 //   "cancelled" → the booking was cancelled (different wording if it was paid)
+//   "week"     → "It's picture week!" (sent to every active booking)
+//   "eve"      → "See you tomorrow!" (sent the day before the session)
 // The dashboard preview AND the server (lib/email.js) both use this file, so what
 // staff see in the preview is what the family receives. Edit the wording here.
 import { EVENT } from "../config.js";
 import { formatDate, formatMoney, formatTime, paymentUrl } from "./utils.js";
 
-export const MESSAGE_KINDS = ["paid", "reminder", "cancelled"];
+export const MESSAGE_KINDS = ["paid", "reminder", "cancelled", "week", "eve"];
+
+const VENUE = "Community Matters 2, Inc., 50 North Hamilton Street, Poughkeepsie, NY 12601";
+const firstName = (b) => String(b.parentName || "").trim().split(/\s+/)[0] || "there";
 
 // `b` is a booking as the website sees it (camelCase).
 // `base` is the site address, for links back to the booking page.
@@ -80,6 +85,42 @@ export function buildMessage(kind, b, base) {
         { p: "If you added this session to your calendar, please remove it. If you have any questions or believe this was a mistake, just reply to this email." },
         { p: "We're sorry we won't be seeing you for this session, and we wish you and your family a joyful holiday season. 🎄" },
         { signoff: ["Warm wishes,", "The CM2 Team", "Community Matters 2, Inc."] },
+      ],
+    };
+  }
+  if (kind === "week") {
+    return {
+      subject: "🎄 Christmas in Focus – It's Picture Week! 📸",
+      eyebrow: "It's picture week",
+      title: "It's Picture Week!",
+      blocks: [
+        { p: `Hi ${firstName(b)},` },
+        { p: "The countdown is over – it's picture week! 🎄✨" },
+        { p: "Thank you for booking your Christmas in Focus photography session with us. We can't wait to see you and your family this week!" },
+        { p: "Be on the lookout for a friendly reminder with your scheduled date and time the day before your session." },
+        { p: "Get your festive outfits and holiday smiles ready! 📸" },
+        { signoff: ["Happy Holidays,", "The CM2 Team"] },
+      ],
+    };
+  }
+  if (kind === "eve") {
+    return {
+      subject: "🎄 Christmas in Focus – See You Tomorrow! 📸",
+      eyebrow: "See you tomorrow",
+      title: "See You Tomorrow!",
+      blocks: [
+        { p: `Hi ${firstName(b)},` },
+        { p: "It's almost time to capture some Christmas magic! 🎄✨ We can't wait to see you and your family tomorrow for Christmas in Focus!" },
+        { heading: "Your Session Details:" },
+        { rows: [
+          ["Date", formatDate(b.date)],
+          ["Time", formatTime(b.time)],
+          ["Number of Family Members", String(b.members)],
+          ["Location", VENUE],
+        ] },
+        { p: `Please arrive ${EVENT.arriveEarlyMinutes} minutes before your scheduled session to allow time for check-in.` },
+        { p: "Bring your festive outfits, brightest smiles, and holiday cheer! We look forward to capturing beautiful memories with your family. 📸" },
+        { signoff: ["Happy Holidays,", "The CM2 Team"] },
       ],
     };
   }

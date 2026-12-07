@@ -35,7 +35,13 @@ const sumMoney = (list) => formatMoney(list.reduce((s, b) => s + price(b), 0));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const families = (n) => plural(n, "family", "families");
 const shortDate = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const sentCount = (b, kind) => ({ paid: b.paidEmailCount, reminder: b.reminderCount, cancelled: b.cancelEmailCount }[kind]);
+const sentCount = (b, kind) => ({ paid: b.paidEmailCount, reminder: b.reminderCount, cancelled: b.cancelEmailCount,
+  week: b.weekEmailCount, eve: b.eveEmailCount }[kind]) ?? 0;
+// Tomorrow's date (YYYY-MM-DD) on this computer, for the "see you tomorrow" emails.
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const needsWeekEmail = (b) => active(b) && !b.weekEmailedAt;
+const needsEveEmail = (b) => active(b) && b.date === tomorrow() && !b.eveEmailedAt;
+const BULK = { paid: needsPaidEmail, reminder: isDue, week: needsWeekEmail, eve: needsEveEmail };
 const post = (body) => api("/api/admin", { method: "POST", body });
 
 // ---------- views ----------
@@ -174,6 +180,9 @@ function renderEmailTasks() {
   const toConfirm = bookings.filter(needsPaidEmail);
   const due = bookings.filter(isDue);
   const last = due.map((b) => b.remindedAt).filter(Boolean).sort().pop();
+  const week = bookings.filter(needsWeekEmail);
+  const tmr = bookings.filter((b) => active(b) && b.date === tomorrow());
+  const eve = bookings.filter(needsEveEmail);
   const task = (title, detail, kind, n, label, primary) => `
     <div class="task">
       <div><strong>${title}</strong><span>${escapeHtml(detail)}</span></div>
@@ -185,7 +194,14 @@ function renderEmailTasks() {
       "paid", toConfirm.length, `Email ${toConfirm.length} paid`, true) +
     task("Payment reminders",
       due.length ? `${families(due.length)} still to pay${last ? ` · last reminder ${shortDate(last)}` : " · not reminded yet"}` : "Nobody owes a payment ✓",
-      "reminder", due.length, `Remind ${due.length} unpaid`, !last);
+      "reminder", due.length, `Remind ${due.length} unpaid`, !last) +
+    task("Picture week email",
+      week.length ? `${families(week.length)} not sent "It's picture week!" yet` : "Every booked family has been sent it ✓",
+      "week", week.length, `Email ${families(week.length)}`, true) +
+    task("Tomorrow's sessions",
+      !tmr.length ? "No sessions tomorrow"
+        : eve.length ? `${families(eve.length)} booked for tomorrow still to get "See you tomorrow!"` : "Everyone booked for tomorrow has been reminded ✓",
+      "eve", eve.length, `Remind ${eve.length} for tomorrow`, true);
 }
 
 const FILTERS = [
@@ -236,6 +252,8 @@ function emailLines(b) {
   if (b.paidEmailedAt) lines.push(`<small>✓ Confirmation sent ${shortDate(b.paidEmailedAt)}</small>`);
   else if (needsPaidEmail(b)) lines.push("<small>Confirmation not sent yet</small>");
   if (!isPaid(b) && b.remindedAt) lines.push(`<small>✓ Reminder sent ${shortDate(b.remindedAt)}${b.reminderCount > 1 ? ` (${b.reminderCount} in total)` : ""}</small>`);
+  if (active(b) && b.weekEmailedAt) lines.push(`<small>✓ Picture week email sent ${shortDate(b.weekEmailedAt)}</small>`);
+  if (active(b) && b.eveEmailedAt) lines.push(`<small>✓ Day-before reminder sent ${shortDate(b.eveEmailedAt)}</small>`);
   return lines.join("");
 }
 
@@ -310,7 +328,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus
 $("email-tasks").addEventListener("click", (e) => {
   const kind = e.target.closest("[data-bulk]")?.dataset.bulk;
   if (!kind) return;
-  openMail({ kind, list: bookings.filter(kind === "paid" ? needsPaidEmail : isDue) });
+  openMail({ kind, list: bookings.filter(BULK[kind]) });
 });
 
 $("day-tables").addEventListener("click", async (e) => {
@@ -362,7 +380,8 @@ const FIRST = {
             done: (b) => `${b.parentName}'s booking cancelled (${dayLabel(b.date)}, ${formatTime(b.time)} is open again)`,
             partly: "The booking is cancelled, but the email was not sent. You can send it from the Cancelled list." },
 };
-const MAIL_NAMES = { paid: "payment confirmation", reminder: "payment reminder", cancelled: "cancellation email" };
+const MAIL_NAMES = { paid: "payment confirmation", reminder: "payment reminder", cancelled: "cancellation email",
+  week: "picture week email", eve: "see-you-tomorrow email" };
 
 function openMail({ kind, list, first = null }) {
   if (!list.length) return;
@@ -506,7 +525,7 @@ $("test-email-btn").addEventListener("click", async () => {
 
 // ---------- CSV export ----------
 $("export-btn").addEventListener("click", () => {
-  const cols = ["code", "status", "payment", "amount", "date", "time", "familyName", "parentName", "phone", "email", "members", "notes", "bookingEmail", "confirmationEmail", "lastReminder", "cancellationEmail", "createdAt"];
+  const cols = ["code", "status", "payment", "amount", "date", "time", "familyName", "parentName", "phone", "email", "members", "notes", "bookingEmail", "confirmationEmail", "lastReminder", "cancellationEmail", "pictureWeekEmail", "dayBeforeEmail", "createdAt"];
   const cell = (v) => {
     let s = String(v ?? "");
     if (/^[=+\-@]/.test(s)) s = "'" + s; // stop spreadsheets running formulas
@@ -521,6 +540,8 @@ $("export-btn").addEventListener("click", () => {
     if (c === "confirmationEmail") return when(b.paidEmailedAt);
     if (c === "cancellationEmail") return when(b.cancelEmailedAt);
     if (c === "lastReminder") return when(b.remindedAt);
+    if (c === "pictureWeekEmail") return when(b.weekEmailedAt);
+    if (c === "dayBeforeEmail") return when(b.eveEmailedAt);
     if (c === "createdAt") return when(b.createdAt);
     return b[c];
   };
