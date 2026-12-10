@@ -32,6 +32,7 @@ Christmas in Focus/
 │   ├── confirm.html        "You're booked!"      → js/confirm.js
 │   ├── lookup.html         Find my booking       → js/lookup.js
 │   ├── admin.html          Staff dashboard       → js/admin.js
+│   ├── checkin.html        Front-desk iPad check-in → js/checkin.js
 │   ├── js/festive.js       Snow, twinkling lights, sparkles, celebration
 │   ├── js/messages.js      ★ Wording of the confirmation, reminder + cancellation emails
 │   ├── css/styles.css      Styling (flyer colours, fonts, print layout)

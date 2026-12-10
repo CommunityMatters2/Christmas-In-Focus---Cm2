@@ -1,0 +1,69 @@
+/* checkin.css — front-desk iPad page (checkin.html). Loaded after admin.css.
+   Big touch targets; no hover-only cues. */
+
+.checkin { -webkit-tap-highlight-color: transparent; }
+.checkin .topbar { position: sticky; top: 0; z-index: 20; padding-top: max(.7rem, env(safe-area-inset-top)); }
+.checkin main.wide { max-width: 1000px; padding-bottom: 6rem; }
+
+.ci-days { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.ci-day { min-height: 52px; padding: .5rem 1.2rem; font-size: 1.05rem; }
+.ci-day small { opacity: .75; margin-left: .35rem; }
+
+.ci-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-bottom: 1rem; }
+.ci-stat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem .9rem; }
+.ci-stat .n { display: block; font-size: 1.9rem; font-weight: 500; line-height: 1.15; }
+.ci-stat .n small { font-size: 1rem; color: var(--muted); font-weight: 400; }
+.ci-stat .k { font-size: .85rem; color: var(--muted); }
+
+.checkin #search { width: 100%; min-height: 54px; font-size: 1.1rem; margin-bottom: 1rem; }
+
+.ci-list { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.ci-row {
+  display: grid; grid-template-columns: 110px minmax(0, 1fr) auto 190px; align-items: center; gap: .9rem;
+  padding: 1rem 1.1rem; border-left: 5px solid transparent;
+}
+.ci-row + .ci-row { border-top: 1px solid var(--line); }
+.ci-row.current { border-left-color: var(--cranberry); background: #fdf6f0; }
+.ci-row.done { background: #eef6f1; }
+.ci-row.open { padding-top: .6rem; padding-bottom: .6rem; }
+.ci-row.open .ci-time { color: var(--muted); font-weight: 400; }
+
+.ci-time { font-weight: 500; font-size: 1.15rem; }
+.ci-now { display: inline-block; margin-left: .4rem; padding: .05rem .45rem; border-radius: 6px; font-size: .72rem; letter-spacing: .05em;
+  text-transform: uppercase; background: var(--cranberry); color: #fff; vertical-align: middle; }
+.ci-now.next { background: var(--navy); }
+
+.ci-who strong { display: block; font-weight: 500; font-size: 1.15rem; line-height: 1.3; }
+.ci-who small { display: block; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.ci-notes { color: var(--ink) !important; }
+
+.ci-badge { display: inline-block; padding: .3rem .65rem; border-radius: 999px; font-size: .88rem; font-weight: 500; white-space: nowrap; }
+.ci-badge.paid { background: #dff0e6; color: #175c3d; }
+.ci-badge.due { background: #fbecd2; color: #7a4f08; }
+
+.ci-act { display: flex; justify-content: flex-end; }
+.ci-go { width: 100%; min-height: 60px; font-size: 1.15rem; background: var(--paid); border-color: var(--paid); }
+.ci-go:hover { background: #186a46; }
+.ci-done { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 .6rem; width: 100%; }
+.ci-done strong { white-space: nowrap; color: var(--paid); font-weight: 500; font-size: 1.05rem; }
+.ci-done small { grid-row: 2; color: var(--muted); font-size: .85rem; }
+.ci-done .btn { grid-row: 1 / span 2; grid-column: 2; min-height: 48px; }
+.ci-empty { padding: 2rem 1rem; margin: 0; }
+
+.checkin .toast { bottom: max(18px, env(safe-area-inset-bottom)); font-size: 1.05rem; padding: .9rem 1.2rem; }
+.toast-undo {
+  margin-left: .6rem; min-height: 40px; padding: .3rem .9rem; border-radius: 8px; border: 1px solid var(--gold);
+  background: transparent; color: var(--ivory); font: inherit; cursor: pointer;
+}
+
+/* iPad portrait and smaller */
+@media (max-width: 820px) {
+  .ci-row { grid-template-columns: 90px minmax(0, 1fr) 170px; }
+  .ci-pay { grid-column: 2; grid-row: 2; margin-top: -.5rem; }
+  .ci-act { grid-column: 3; grid-row: 1 / span 2; }
+}
+@media (max-width: 560px) {
+  .ci-stats { grid-template-columns: repeat(2, 1fr); }
+  .ci-row { grid-template-columns: 1fr; gap: .4rem; }
+  .ci-pay, .ci-act { grid-column: auto; grid-row: auto; margin: 0; }
+}

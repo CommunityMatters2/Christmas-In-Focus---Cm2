@@ -3,6 +3,7 @@
 //   POST { action: "login", password }    → sets the login cookie
 //   POST { action: "logout" }             → clears it
 //   POST { action: "checkin", code }
+//   POST { action: "uncheckin", code }  → undo a check-in (back to "booked")
 //   POST { action: "cancel",  code }      → frees the slot + email automatically
 //                                           (does NOT refund; staff refund in Stripe.
 //                                           Sends no email; use "message" for that)
@@ -66,6 +67,10 @@ export const POST = route(async (request) => {
     rows = await sql`
       UPDATE bookings SET status = 'checked_in', checked_in_at = now()
       WHERE code = ${code} AND status = 'booked' RETURNING *`;
+  } else if (body.action === "uncheckin") {
+    rows = await sql`
+      UPDATE bookings SET status = 'booked', checked_in_at = NULL
+      WHERE code = ${code} AND status = 'checked_in' RETURNING *`;
   } else if (body.action === "cancel") {
     rows = await sql`
       UPDATE bookings SET status = 'cancelled', cancelled_at = now()

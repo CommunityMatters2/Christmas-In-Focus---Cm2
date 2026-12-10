@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <!-- iPad: "Share → Add to Home Screen" opens this full screen like an app -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CM2 Check-in">
+  <meta name="theme-color" content="#172036">
+  <link rel="apple-touch-icon" href="assets/logo.png">
+  <title>Check-in – Christmas in Focus | CM2</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/checkin.css">
+</head>
+<body class="staff checkin">
+  <header class="topbar">
+    <img src="assets/logo.png" alt="" width="44" height="44">
+    <div class="topbar-title">
+      <h1>Check-in</h1>
+      <p><span id="clock"></span> <span id="updated"></span></p>
+    </div>
+    <div class="topbar-actions" id="topbar-actions" hidden>
+      <button class="btn small" type="button" id="refresh-btn">Refresh</button>
+      <button class="btn small" type="button" id="logout-btn">Sign out</button>
+    </div>
+  </header>
+
+  <main class="wide">
+    <p class="center muted" id="loading-view">Loading…</p>
+
+    <section class="card narrow" id="login-view" aria-labelledby="login-heading" hidden>
+      <h2 id="login-heading">Staff sign in</h2>
+      <form id="login-form">
+        <input type="text" name="username" value="cm2-staff" autocomplete="username" hidden>
+        <div class="field">
+          <label for="admin-password">Staff password</label>
+          <input id="admin-password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="message error" id="login-error" role="alert"></div>
+        <button class="btn block" type="submit" id="login-btn">Sign in</button>
+      </form>
+    </section>
+
+    <section id="desk-view" hidden>
+      <div class="ci-days" id="day-tabs" role="group" aria-label="Day"></div>
+      <div class="ci-stats" id="stats"></div>
+      <input id="search" type="search" placeholder="Search name, phone or booking code" aria-label="Search families" autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="ci-list" id="slot-list"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/checkin.js"></script>
+</body>
+</html>
